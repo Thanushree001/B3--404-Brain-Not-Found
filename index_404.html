@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Air Pollution Heatmap</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+  <style>
+    body { margin: 0; }
+    #map { height: 100vh; }
+  </style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<script>
+  var map = L.map('map').setView([12.9716, 77.5946], 10);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  fetch("https://airpollutionmap-39547-default-rtdb.asia-southeast1.firebasedatabase.app/data.json")
+    .then(res => res.json())
+    .then(data => {
+
+      let heatPoints = [];
+      let validPoints = [];
+
+      for (let key in data) {
+
+        let p = data[key];
+
+        if (!p.latitude || !p.longitude || !p.pm2_5) continue;
+
+        let lat = parseFloat(p.latitude);
+        let lon = parseFloat(p.longitude);
+
+        //  Ignore invalid GPS
+        if (lat === 0 && lon === 0) continue;
+
+        let pm = Math.max(parseFloat(p.pm2_5), 20); // stronger visibility
+        let intensity = Math.min(pm / 50, 1);
+
+        heatPoints.push([lat, lon, intensity]);
+        validPoints.push([lat, lon]);
+      }
+
+      if (heatPoints.length === 0) {
+        console.log(" No valid GPS data");
+        return;
+      }
+
+      //  Heatmap
+      var heat = L.heatLayer(heatPoints, {
+        radius: 50,
+        blur: 30,
+        maxZoom: 17,
+        gradient: {
+          0.4: 'green',
+          0.6: 'yellow',
+          0.8: 'orange',
+          1.0: 'red'
+        }
+      }).addTo(map);
+
+      //  Auto zoom to data
+      var bounds = L.latLngBounds(validPoints);
+      map.fitBounds(bounds);
+
+      console.log(" Heatmap loaded with real data");
+
+    });
+</script>
+
+</body>
+</html>
